@@ -59,7 +59,7 @@ export default function Dashboard({ stats, latestArticles, adminInfos, adminCrud
                                     <Link href={route('admin.youtube.reconnect')} className="tarung-button-secondary">
                                         Hubungkan Ulang
                                     </Link>
-                                    <Link href={route('admin.youtube.disconnect')} className="rounded-full border border-red-600 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-red-600 transition hover:bg-red-50">
+                                    <Link href={route('admin.youtube.disconnect')} method="post" as="button" className="rounded-full border border-red-600 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-red-600 transition hover:bg-red-50">
                                         Putuskan YouTube
                                     </Link>
                                 </>

@@ -11,7 +11,8 @@ const sectionTypeDescriptions = {
 };
 
 export default function AdminLandingEdit({ section, sectionTypes = [] }) {
-    const { data, setData, patch, processing, errors } = useForm({
+    const { data, setData, post, processing, errors } = useForm({
+        _method: 'patch',
         locale: section.locale ?? 'id',
         section_key: section.section_key ?? '',
         title: section.title ?? '',
@@ -38,7 +39,7 @@ export default function AdminLandingEdit({ section, sectionTypes = [] }) {
 
     const submit = (e) => {
         e.preventDefault();
-        patch(route('admin.landing.update', section.id), { forceFormData: true });
+        post(route('admin.landing.update', section.id), { forceFormData: true });
     };
 
     return (
@@ -85,8 +86,11 @@ export default function AdminLandingEdit({ section, sectionTypes = [] }) {
                                 value={data.locale}
                                 onChange={(e) => {
                                     const nextLocale = e.target.value;
-                                    setData('locale', nextLocale);
-                                    setData('section_key', buildSectionKey(nextLocale, currentSectionType));
+                                    setData((prev) => ({
+                                        ...prev,
+                                        locale: nextLocale,
+                                        section_key: buildSectionKey(nextLocale, currentSectionType),
+                                    }));
                                 }}
                                 className="mt-2 w-full rounded-2xl border border-[#1d4ed8]/15 px-4 py-3 text-sm focus:border-[#1d4ed8] focus:outline-none"
                             >

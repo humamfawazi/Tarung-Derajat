@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreArticleRequest;
 use App\Models\Article;
+use App\Models\Gallery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -54,11 +56,25 @@ class ArticleController extends Controller
             'content' => ['required', 'string'],
             'is_featured' => ['required', 'boolean'],
             'image' => ['nullable', 'image', 'max:5120'],
+            'image_path' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $oldOwnedImage = ($article->image_path && str_starts_with($article->image_path, 'articles/'))
+            ? $article->image_path
+            : null;
+
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('articles', 'public');
-            $article->image_path = $path;
+            $article->image_path = $request->file('image')->store('articles', 'public');
+            if ($oldOwnedImage) {
+                Storage::disk('public')->delete($oldOwnedImage);
+            }
+        } elseif (!empty($validated['image_path'])
+            && $validated['image_path'] !== $article->image_path
+            && Gallery::where('image_path', $validated['image_path'])->exists()) {
+            $article->image_path = $validated['image_path'];
+            if ($oldOwnedImage) {
+                Storage::disk('public')->delete($oldOwnedImage);
+            }
         }
 
         $article->update([
@@ -72,6 +88,10 @@ class ArticleController extends Controller
 
     public function destroy(Article $article): RedirectResponse
     {
+        if ($article->image_path && str_starts_with($article->image_path, 'articles/')) {
+            Storage::disk('public')->delete($article->image_path);
+        }
+
         $article->delete();
 
         return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil dihapus.');

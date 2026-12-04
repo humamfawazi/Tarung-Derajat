@@ -5,13 +5,15 @@ import { Head, Link, useForm } from '@inertiajs/react';
 export default function CalendarsEdit({ calendar, eventTypes = [] }) {
     const startDateTime = new Date(calendar.start_date);
     const endDateTime = new Date(calendar.end_date);
+    const toLocalDate = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
     const { data, setData, patch, errors, processing } = useForm({
         title: calendar.title,
         description: calendar.description || '',
-        start_date: startDateTime.toISOString().split('T')[0],
+        start_date: toLocalDate(startDateTime),
         start_time: startDateTime.toTimeString().slice(0, 5),
-        end_date: endDateTime.toISOString().split('T')[0],
+        end_date: toLocalDate(endDateTime),
         end_time: endDateTime.toTimeString().slice(0, 5),
         location: calendar.location || '',
         event_type: calendar.event_type,

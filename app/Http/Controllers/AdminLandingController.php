@@ -148,6 +148,10 @@ class AdminLandingController extends Controller
 
     public function destroy(LandingSection $landingSection): RedirectResponse
     {
+        if (!empty($landingSection->image_path)) {
+            Storage::disk('public')->delete($landingSection->image_path);
+        }
+
         $landingSection->delete();
 
         return redirect()->route('admin.landing.index')->with('success', 'Konten user berhasil dihapus.');

@@ -12,28 +12,35 @@ use RuntimeException;
 
 class YouTubeService
 {
-    private Client $client;
+    private ?Client $client = null;
     private YouTubeTokenStore $tokenStore;
 
     public function __construct(YouTubeTokenStore $tokenStore)
     {
         $this->tokenStore = $tokenStore;
+    }
+
+    private function getAuthorizedClient(): Client
+    {
+        if ($this->client !== null) {
+            return $this->client;
+        }
 
         $clientId = (string) config('services.youtube.client_id');
         $clientSecret = (string) config('services.youtube.client_secret');
-        $refreshToken = $tokenStore->getRefreshToken();
+        $refreshToken = $this->tokenStore->getRefreshToken();
 
-        if ($clientId === '' || $clientSecret === '' || $refreshToken === '') {
+        if ($clientId === '' || $clientSecret === '' || $refreshToken === null || trim($refreshToken) === '') {
             throw new RuntimeException('YouTube OAuth belum connect. Klik tombol Connect YouTube di Dashboard Admin.');
         }
 
-        $this->client = new Client();
-        $this->client->setClientId($clientId);
-        $this->client->setClientSecret($clientSecret);
-        $this->client->setAccessType('offline');
-        $this->client->setScopes([YouTube::YOUTUBE_UPLOAD]);
+        $client = new Client();
+        $client->setClientId($clientId);
+        $client->setClientSecret($clientSecret);
+        $client->setAccessType('offline');
+        $client->setScopes([YouTube::YOUTUBE_UPLOAD]);
 
-        $token = $this->client->fetchAccessTokenWithRefreshToken($refreshToken);
+        $token = $client->fetchAccessTokenWithRefreshToken($refreshToken);
 
         if (isset($token['error'])) {
             if (($token['error'] ?? '') === 'invalid_grant') {
@@ -48,7 +55,10 @@ class YouTubeService
             throw new RuntimeException('Gagal refresh access token YouTube: '.$token['error'].$description);
         }
 
-        $this->client->setAccessToken($token);
+        $client->setAccessToken($token);
+        $this->client = $client;
+
+        return $this->client;
     }
 
     /**
@@ -56,7 +66,7 @@ class YouTubeService
      */
     public function upload(UploadedFile $file, string $title, ?string $description, string $privacyStatus = 'unlisted'): array
     {
-        $youtube = new YouTube($this->client);
+        $youtube = new YouTube($this->getAuthorizedClient());
 
         $snippet = new VideoSnippet();
         $snippet->setTitle($title);

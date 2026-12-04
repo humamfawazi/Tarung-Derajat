@@ -13,6 +13,14 @@ use Inertia\Response;
 
 class AdminUserController extends Controller
 {
+    private const ROLE_PERMISSIONS = [
+        'admin' => ['users.view', 'users.create', 'users.edit', 'users.delete', 'videos.view', 'videos.create', 'videos.edit', 'videos.delete'],
+        'pelatih' => ['videos.view', 'videos.create', 'videos.edit'],
+        'coach' => ['videos.view', 'videos.create', 'videos.edit'],
+        'member' => ['events.view', 'videos.view'],
+        'user' => ['videos.view'],
+    ];
+
     public function create(): Response
     {
         return Inertia::render('Admin/Users/Create', [
@@ -44,33 +52,42 @@ class AdminUserController extends Controller
 
     public function edit(User $user): Response
     {
+        $currentRole = $user->getRoleName() ?? 'admin';
+        $roleOptions = array_values(array_unique(array_filter(['admin', $currentRole])));
+
         return Inertia::render('Admin/Users/Edit', [
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'role_name' => $user->getRoleName() ?? 'admin',
+                'role_name' => $currentRole,
                 'is_verified' => $user->email_verified_at !== null,
             ],
-            'roleOptions' => ['admin'],
+            'roleOptions' => $roleOptions,
         ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $currentRole = $user->getRoleName();
+        $allowedRoles = array_values(array_unique(array_filter(['admin', $currentRole])));
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'role_name' => ['required', 'string', Rule::in(['admin'])],
+            'role_name' => ['required', 'string', Rule::in($allowedRoles)],
             'is_verified' => ['required', 'boolean'],
         ]);
 
-        $rolePermissions = [
-            'admin' => ['videos.view', 'videos.create', 'videos.edit', 'videos.delete'],
-            'pelatih' => ['videos.view', 'videos.create', 'videos.edit'],
-            'coach' => ['videos.view', 'videos.create', 'videos.edit'],
-            'user' => ['videos.view'],
-        ];
+        if (Auth::id() === $user->id && !$validated['is_verified']) {
+            return back()->withErrors([
+                'is_verified' => 'Admin tidak dapat menghapus verifikasi akun sendiri.',
+            ]);
+        }
+
+        $permissions = $validated['role_name'] === $currentRole && !empty($user->getPermissions())
+            ? $user->getPermissions()
+            : (self::ROLE_PERMISSIONS[$validated['role_name']] ?? []);
 
         $user->update([
             'name' => $validated['name'],
@@ -78,7 +95,7 @@ class AdminUserController extends Controller
             'email_verified_at' => $validated['is_verified'] ? ($user->email_verified_at ?? now()) : null,
             'role' => [
                 'name' => $validated['role_name'],
-                'permissions' => $rolePermissions[$validated['role_name']] ?? [],
+                'permissions' => $permissions,
             ],
         ]);
 
@@ -95,13 +112,6 @@ class AdminUserController extends Controller
             'is_verified' => ['required', 'boolean'],
         ]);
 
-        $rolePermissions = [
-            'admin' => ['users.view', 'users.create', 'users.edit', 'users.delete', 'videos.view', 'videos.create', 'videos.edit', 'videos.delete'],
-            'pelatih' => ['videos.view', 'videos.create', 'videos.edit'],
-            'coach' => ['videos.view', 'videos.create', 'videos.edit'],
-            'user' => ['videos.view'],
-        ];
-
         User::query()->create([
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -109,7 +119,7 @@ class AdminUserController extends Controller
             'email_verified_at' => $validated['is_verified'] ? now() : null,
             'role' => [
                 'name' => $validated['role_name'],
-                'permissions' => $rolePermissions[$validated['role_name']] ?? [],
+                'permissions' => self::ROLE_PERMISSIONS[$validated['role_name']] ?? [],
             ],
         ]);
 

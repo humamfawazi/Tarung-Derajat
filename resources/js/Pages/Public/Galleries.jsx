@@ -107,8 +107,9 @@ export default function Galleries({ galleries = [] }) {
                                                   ? 'bg-white text-[#111827] border border-[#111827]/10 hover:border-[#1d4ed8]/40 hover:text-[#1d4ed8]'
                                                   : 'bg-[#f5f7ff] text-[#111827]/30 cursor-not-allowed'
                                         }`}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
-                                    />
+                                    >
+                                        {String(link.label ?? '').replace(/&laquo;/g, '«').replace(/&raquo;/g, '»')}
+                                    </Link>
                                 ))}
                             </div>
                         )}

@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Gallery;
 use App\Models\Member;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class MemberController extends Controller
 {
     public function index()
     {
-        $members = Member::where('is_active', true)
-            ->orderBy('member_type')
+        $members = Member::orderBy('member_type')
             ->orderBy('name')
             ->get();
 
@@ -23,7 +27,7 @@ class MemberController extends Controller
     public function create()
     {
         return Inertia::render('Admin/Members/Create', [
-            'galleries' => \App\Models\Gallery::latest('id')->get(),
+            'galleries' => Gallery::latest('id')->get(),
         ]);
     }
 
@@ -36,11 +40,14 @@ class MemberController extends Controller
             'specialty' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'photo' => 'nullable|image|max:2048',
+            'photo_path' => 'nullable|string|max:500',
         ]);
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')->store('members', 'public');
+        } elseif (!empty($validated['photo_path']) && Gallery::where('image_path', $validated['photo_path'])->exists()) {
+            $photoPath = $validated['photo_path'];
         }
 
         Member::create([
@@ -60,7 +67,7 @@ class MemberController extends Controller
     {
         return Inertia::render('Admin/Members/Edit', [
             'member' => $member,
-            'galleries' => \App\Models\Gallery::latest('id')->get(),
+            'galleries' => Gallery::latest('id')->get(),
         ]);
     }
 
@@ -74,11 +81,25 @@ class MemberController extends Controller
             'description' => 'nullable|string',
             'is_active' => 'boolean',
             'photo' => 'nullable|image|max:2048',
+            'photo_path' => 'nullable|string|max:500',
         ]);
 
+        $oldOwnedPhoto = ($member->photo_path && str_starts_with($member->photo_path, 'members/'))
+            ? $member->photo_path
+            : null;
+
         if ($request->hasFile('photo')) {
-            $path = $request->file('photo')->store('members', 'public');
-            $member->photo_path = $path;
+            $member->photo_path = $request->file('photo')->store('members', 'public');
+            if ($oldOwnedPhoto) {
+                Storage::disk('public')->delete($oldOwnedPhoto);
+            }
+        } elseif (!empty($validated['photo_path'])
+            && $validated['photo_path'] !== $member->photo_path
+            && Gallery::where('image_path', $validated['photo_path'])->exists()) {
+            $member->photo_path = $validated['photo_path'];
+            if ($oldOwnedPhoto) {
+                Storage::disk('public')->delete($oldOwnedPhoto);
+            }
         }
 
         $member->update([
@@ -96,6 +117,10 @@ class MemberController extends Controller
 
     public function destroy(Member $member)
     {
+        if ($member->photo_path && str_starts_with($member->photo_path, 'members/')) {
+            Storage::disk('public')->delete($member->photo_path);
+        }
+
         $member->delete();
 
         return redirect()->route('admin.members.index')
@@ -122,52 +147,66 @@ class MemberController extends Controller
         ]);
     }
 
-    private function parseSpreadsheet($path)
+    private function isValidImportPath(string $path): bool
     {
-        $fullPath = \Illuminate\Support\Facades\Storage::path($path);
+        return !str_contains($path, '..')
+            && preg_match('/^temp\/[A-Za-z0-9_-]+\.(csv|xlsx)$/', $path) === 1;
+    }
+
+    private function parseSpreadsheet(string $path): array
+    {
+        $fullPath = Storage::path($path);
         $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
-        
+
         $rows = [];
         if ($ext === 'csv') {
             $content = file_get_contents($fullPath);
-            $lines = explode("\n", $content);
+            $lines = explode("\n", (string) $content);
             if (count($lines) > 0) {
                 $firstLine = $lines[0];
                 $delimiter = strpos($firstLine, ';') !== false ? ';' : ',';
-                if (($handle = fopen($fullPath, "r")) !== FALSE) {
-                    while (($data = fgetcsv($handle, 1000, $delimiter)) !== FALSE) {
+                if (($handle = fopen($fullPath, 'r')) !== false) {
+                    while (($data = fgetcsv($handle, 0, $delimiter)) !== false) {
                         $rows[] = $data;
                     }
                     fclose($handle);
                 }
             }
-        } else if ($ext === 'xlsx') {
+            if (!empty($rows[0][0])) {
+                $rows[0][0] = ltrim((string) $rows[0][0], "\xEF\xBB\xBF");
+            }
+        } elseif ($ext === 'xlsx') {
             if ($xlsx = \Shuchkin\SimpleXLSX::parse($fullPath)) {
                 $rows = $xlsx->rows();
             } else {
-                \Illuminate\Support\Facades\Log::error('SimpleXLSX Parse Error: ' . \Shuchkin\SimpleXLSX::parseError());
-                throw new \Exception('Gagal membaca file Excel. Pastikan file tidak rusak. Detail: ' . \Shuchkin\SimpleXLSX::parseError());
+                Log::error('SimpleXLSX Parse Error: ' . \Shuchkin\SimpleXLSX::parseError());
+                throw new \Exception('Gagal membaca file Excel. Pastikan file tidak rusak.');
             }
         } else {
             throw new \Exception('Format file tidak didukung. Harap gunakan format .xlsx atau .csv');
         }
+
         return $rows;
     }
 
     public function previewImport(Request $request)
     {
         $request->validate([
-            'file' => 'required|mimes:xlsx,xls,csv,txt|max:5120',
+            'file' => 'required|mimes:xlsx,csv,txt|max:5120',
         ]);
 
         $file = $request->file('file');
-        // Rename file to keep extension for parsing
-        $path = $file->storeAs('temp', uniqid() . '.' . $file->getClientOriginalExtension());
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if (!in_array($ext, ['csv', 'xlsx'], true)) {
+            return response()->json(['error' => 'Format file tidak didukung. Harap gunakan format .xlsx atau .csv'], 400);
+        }
+
+        $path = $file->storeAs('temp', Str::uuid()->toString() . '.' . $ext);
 
         try {
             $rows = $this->parseSpreadsheet($path);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Storage::delete($path);
+            Storage::delete($path);
             return response()->json(['error' => $e->getMessage()], 400);
         }
 
@@ -177,7 +216,7 @@ class MemberController extends Controller
             foreach ($rows as $k => $r) {
                 if ($k === 0) {
                     $headers = $r;
-                } else if ($k <= 5) {
+                } elseif ($k <= 5) {
                     $rowAssoc = [];
                     foreach ($headers as $idx => $header) {
                         $rowAssoc[$header] = $r[$idx] ?? null;
@@ -192,94 +231,95 @@ class MemberController extends Controller
                 'headers' => $headers,
                 'preview_data' => $preview_data,
             ]);
-        } else {
-            \Illuminate\Support\Facades\Storage::delete($path);
-            return response()->json(['error' => 'File kosong atau tidak dapat dibaca. Pastikan file berisi data.'], 400);
         }
+
+        Storage::delete($path);
+        return response()->json(['error' => 'File kosong atau tidak dapat dibaca. Pastikan file berisi data.'], 400);
     }
 
     public function processImport(Request $request)
     {
         $request->validate([
-            'filename' => 'required|string',
+            'filename' => 'required|string|max:255',
             'mapping' => 'required|array',
-            'mapping.name' => 'required|string',
-            'mapping.member_type' => 'required|string',
+            'mapping.name' => 'required|string|max:255',
+            'mapping.member_type' => 'required|string|max:255',
         ]);
 
-        $path = $request->filename;
-        $mapping = $request->mapping;
+        $path = (string) $request->input('filename');
+        $mapping = $request->input('mapping');
 
-        if (!\Illuminate\Support\Facades\Storage::exists($path)) {
-            return response()->json(['error' => 'File tidak ditemukan atau kadaluarsa.'], 400);
+        if (!$this->isValidImportPath($path) || !Storage::exists($path)) {
+            return response()->json(['error' => 'File tidak ditemukan atau tidak valid.'], 400);
         }
 
         try {
             $rows = $this->parseSpreadsheet($path);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Storage::delete($path);
+            Storage::delete($path);
             return response()->json(['error' => $e->getMessage()], 400);
         }
 
-        if (!empty($rows)) {
-            $header_values = [];
-            $importedCount = 0;
+        if (empty($rows)) {
+            Storage::delete($path);
+            return response()->json(['error' => 'Gagal membaca isi file.'], 400);
+        }
+
+        $header_values = [];
+        $importedCount = 0;
+
+        DB::transaction(function () use ($rows, $mapping, &$header_values, &$importedCount) {
             foreach ($rows as $k => $r) {
                 if ($k === 0) {
-                    $header_values = $r; // Original headers to match with mapping
+                    $header_values = $r;
                     continue;
                 }
-                
-                // If the row is empty, skip
-                if (empty(array_filter($r))) {
+
+                if (empty(array_filter($r, fn ($v) => $v !== null && $v !== ''))) {
                     continue;
                 }
-                
+
                 $row = [];
                 foreach ($header_values as $idx => $header) {
                     $row[$header] = $r[$idx] ?? null;
                 }
-                
-                $name = $row[$mapping['name']] ?? null;
-                $tipe = $row[$mapping['member_type']] ?? null;
-                
-                $posisi = null;
-                if (!empty($mapping['position']) && isset($row[$mapping['position']])) {
-                    $posisi = $row[$mapping['position']];
-                }
-                
-                $aktif = null;
-                if (!empty($mapping['is_active']) && isset($row[$mapping['is_active']])) {
-                    $aktif = $row[$mapping['is_active']];
-                }
-                
-                // default to active if not provided or parsing fails
-                $isActive = true;
-                if ($aktif !== null) {
-                    $aktifStr = strtolower(trim((string)$aktif));
-                    $isActive = in_array($aktifStr, ['ya', '1', 'aktif', 'true', 'yes']);
+
+                $name = trim((string) ($row[$mapping['name']] ?? ''));
+                $tipe = trim((string) ($row[$mapping['member_type']] ?? ''));
+
+                if ($name === '' || $tipe === '') {
+                    continue;
                 }
 
-                if ($name && $tipe) {
-                    Member::create([
-                        'name' => trim((string)$name),
-                        'member_type' => trim((string)$tipe),
-                        'position' => $posisi ? trim((string)$posisi) : null,
-                        'is_active' => $isActive,
-                    ]);
-                    $importedCount++;
+                $posisi = null;
+                if (!empty($mapping['position']) && isset($row[$mapping['position']])) {
+                    $trimmedPos = trim((string) $row[$mapping['position']]);
+                    $posisi = $trimmedPos !== '' ? mb_substr($trimmedPos, 0, 255) : null;
                 }
+
+                $isActive = true;
+                if (!empty($mapping['is_active']) && isset($row[$mapping['is_active']])) {
+                    $aktifStr = strtolower(trim((string) $row[$mapping['is_active']]));
+                    if ($aktifStr !== '') {
+                        $isActive = in_array($aktifStr, ['ya', '1', 'aktif', 'true', 'yes'], true);
+                    }
+                }
+
+                Member::create([
+                    'name' => mb_substr($name, 0, 255),
+                    'member_type' => mb_substr($tipe, 0, 255),
+                    'position' => $posisi,
+                    'is_active' => $isActive,
+                ]);
+                $importedCount++;
             }
-            
-            \Illuminate\Support\Facades\Storage::delete($path);
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'Berhasil mengimpor ' . $importedCount . ' data anggota.'
-            ]);
-        } else {
-            \Illuminate\Support\Facades\Storage::delete($path);
-            return response()->json(['error' => 'Gagal membaca isi file.'], 400);
-        }
+        });
+
+        Storage::delete($path);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Berhasil mengimpor ' . $importedCount . ' data anggota.',
+        ]);
     }
 }

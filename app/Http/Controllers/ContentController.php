@@ -125,6 +125,7 @@ class ContentController extends Controller
             $videos = Video::query()
                 ->with('uploader:id,name')
                 ->where('status', 'published')
+                ->where('visibility', '!=', 'private')
                 ->latest('published_at')
                 ->latest('id')
                 ->limit($videoLimit)
@@ -141,8 +142,12 @@ class ContentController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request): Response|RedirectResponse
     {
+        if (!$this->canCreateLanding() && !$this->canCreateArticle() && !$this->canCreateVideo()) {
+            return redirect()->route('dashboard')->with('error', 'Anda tidak memiliki izin untuk membuat konten.');
+        }
+
         $contentType = $this->normalizeContentType($request->query('type'));
 
         if ($contentType === 'landing' && !$this->canCreateLanding()) {
@@ -245,7 +250,7 @@ class ContentController extends Controller
 
         if ($validated['video_source'] === 'link') {
             $youtubeUrl = trim((string) ($validated['youtube_url'] ?? ''));
-            $videoId = $this->extractYouTubeVideoId($youtubeUrl);
+            $videoId = Video::extractYouTubeVideoId($youtubeUrl);
 
             if ($videoId === null) {
                 return back()->withErrors([
@@ -264,8 +269,8 @@ class ContentController extends Controller
                 'title' => $validated['title'],
                 'description' => $validated['description'] ?? '',
                 'youtube_video_id' => $videoId,
-                'youtube_url' => $this->normalizeYouTubeUrl($videoId),
-                'thumbnail_url' => $this->buildYouTubeThumbnailUrl($videoId),
+                'youtube_url' => Video::normalizeYouTubeUrl($videoId),
+                'thumbnail_url' => Video::buildYouTubeThumbnailUrl($videoId),
                 'visibility' => $validated['visibility'],
                 'status' => 'published',
                 'published_at' => now(),
@@ -304,64 +309,5 @@ class ContentController extends Controller
                 'video' => 'Upload gagal: '.$e->getMessage(),
             ]);
         }
-    }
-
-    private function extractYouTubeVideoId(string $url): ?string
-    {
-        $url = trim($url);
-
-        if ($url === '') {
-            return null;
-        }
-
-        $parsedUrl = parse_url($url);
-
-        if (!is_array($parsedUrl)) {
-            return null;
-        }
-
-        $host = strtolower((string) ($parsedUrl['host'] ?? ''));
-        $path = (string) ($parsedUrl['path'] ?? '');
-        $query = (string) ($parsedUrl['query'] ?? '');
-
-        if (str_starts_with($host, 'www.')) {
-            $host = substr($host, 4);
-        }
-
-        $candidate = null;
-
-        if ($host === 'youtu.be') {
-            $candidate = trim($path, '/');
-        } elseif (str_contains($host, 'youtube.com')) {
-            parse_str($query, $queryParams);
-
-            if (isset($queryParams['v']) && is_string($queryParams['v'])) {
-                $candidate = $queryParams['v'];
-            } else {
-                $segments = array_values(array_filter(explode('/', trim($path, '/'))));
-
-                if (count($segments) >= 2 && in_array($segments[0], ['embed', 'shorts', 'live'], true)) {
-                    $candidate = $segments[1];
-                }
-            }
-        }
-
-        if (!is_string($candidate) || $candidate === '') {
-            return null;
-        }
-
-        $candidate = preg_replace('/[^A-Za-z0-9_-]/', '', $candidate) ?? '';
-
-        return strlen($candidate) === 11 ? $candidate : null;
-    }
-
-    private function normalizeYouTubeUrl(string $videoId): string
-    {
-        return 'https://www.youtube.com/watch?v='.$videoId;
-    }
-
-    private function buildYouTubeThumbnailUrl(string $videoId): string
-    {
-        return 'https://i.ytimg.com/vi/'.$videoId.'/hqdefault.jpg';
     }
 }

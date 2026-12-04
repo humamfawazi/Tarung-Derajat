@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Gallery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -31,7 +32,7 @@ class AdminGalleryController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
+            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
             'is_active' => ['required', 'boolean'],
         ]);
 
@@ -59,13 +60,15 @@ class AdminGalleryController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
             'is_active' => ['required', 'boolean'],
         ]);
 
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('galleries', 'public');
-            $gallery->image_path = $imagePath;
+            if ($gallery->image_path) {
+                Storage::disk('public')->delete($gallery->image_path);
+            }
+            $gallery->image_path = $request->file('image')->store('galleries', 'public');
         }
 
         $gallery->update([
@@ -79,6 +82,10 @@ class AdminGalleryController extends Controller
 
     public function destroy(Gallery $gallery): RedirectResponse
     {
+        if ($gallery->image_path) {
+            Storage::disk('public')->delete($gallery->image_path);
+        }
+
         $gallery->delete();
 
         return redirect()->route('admin.galleries.index')->with('success', 'Foto galeri berhasil dihapus.');

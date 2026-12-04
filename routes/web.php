@@ -106,6 +106,7 @@ $buildHomeProps = function (string $locale): array {
         $latestVideos = Video::query()
             ->with('uploader:id,name')
             ->where('status', 'published')
+            ->where('visibility', '!=', 'private')
             ->latest('published_at')
             ->latest('id')
             ->limit($videoLimit)
@@ -144,6 +145,7 @@ Route::get('/informasi', function () {
     $videos = Video::query()
         ->with('uploader:id,name')
         ->where('status', 'published')
+        ->where('visibility', '!=', 'private')
         ->latest('published_at')
         ->get(['id', 'uploader_id', 'title', 'description', 'youtube_url', 'thumbnail_url', 'published_at']);
 
@@ -375,7 +377,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/youtube/connect', [AdminYouTubeController::class, 'redirect'])->name('youtube.connect');
         Route::get('/youtube/reconnect', [AdminYouTubeController::class, 'reconnect'])->name('youtube.reconnect');
         Route::get('/youtube/callback', [AdminYouTubeController::class, 'callback'])->name('youtube.callback');
-        Route::get('/youtube/disconnect', [AdminYouTubeController::class, 'disconnect'])->name('youtube.disconnect');
+        Route::post('/youtube/disconnect', [AdminYouTubeController::class, 'disconnect'])->name('youtube.disconnect');
 
         Route::get('/articles/create', [ArticleController::class, 'adminCreate'])->name('articles.create');
         Route::post('/articles', [ArticleController::class, 'store'])->name('articles.store');

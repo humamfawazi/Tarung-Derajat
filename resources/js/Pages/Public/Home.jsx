@@ -84,17 +84,51 @@ const searchFields = [
     },
 ];
 
-function DecorativeCard({ label, className = '', badgeClassName = '' }) {
+const programKerjaItems = [
+    {
+        title: 'Kejurnas dan Seleksi Nasional',
+        description: 'Penyelenggaraan kejuaraan nasional dan seleksi atlet untuk kompetisi nasional.',
+    },
+    {
+        title: 'Program Kerja 2',
+        description: 'Isi penjelasan singkat program kerja PBTI di sini.',
+    },
+    {
+        title: 'Program Kerja 3',
+        description: 'Isi penjelasan singkat program kerja PBTI di sini.',
+    },
+    {
+        title: 'Program Kerja 4',
+        description: 'Isi penjelasan singkat program kerja PBTI di sini.',
+    },
+    {
+        title: 'Program Kerja 5',
+        description: 'Isi penjelasan singkat program kerja PBTI di sini.',
+    },
+    {
+        title: 'Program Kerja 6',
+        description: 'Isi penjelasan singkat program kerja PBTI di sini.',
+    },
+    {
+        title: 'Program Kerja 7',
+        description: 'Isi penjelasan singkat program kerja PBTI di sini.',
+    },
+    {
+        title: 'Program Kerja 8',
+        description: 'Isi penjelasan singkat program kerja PBTI di sini.',
+    },
+];
+
+function TrophyIcon() {
     return (
-        <div className={`absolute hidden rounded-[28px] border border-white/70 bg-white/80 p-3 shadow-[0_18px_60px_rgba(59,130,246,0.12)] backdrop-blur sm:block ${className}`}>
-            <div className={`mb-2 inline-flex h-2.5 w-2.5 rounded-full bg-[#111827] ${badgeClassName}`} />
-            <div className="rounded-[20px] bg-gradient-to-br from-[#dbeafe] via-white to-[#bfdbfe] p-5">
-                <div className="h-20 w-28 rounded-[18px] bg-[radial-gradient(circle_at_top_left,rgba(29,78,216,0.35),transparent_45%),linear-gradient(135deg,rgba(255,255,255,0.95),rgba(191,219,254,0.6))]" />
-            </div>
-            <div className="mt-3 inline-flex rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#111827]/65 shadow-sm">
-                {label}
-            </div>
-        </div>
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
     );
 }
 
@@ -115,6 +149,7 @@ export default function Home({
     latestVideos = [],
 }) {
     const [activePreview, setActivePreview] = useState(null);
+    const [ketuaPhotoMissing, setKetuaPhotoMissing] = useState(false);
     const content = copy.id;
 
     const stripHtml = (html) => html?.replace(/<[^>]+>/g, '') ?? '';
@@ -136,6 +171,8 @@ export default function Home({
             title: v.title,
             text: v.description,
             videoId: v.youtube_video_id,
+            youtubeUrl: v.youtube_url,
+            uploaderName: v.uploader?.name ?? 'Pelatih',
             url: route('videos.show', v.id),
             dateObj: new Date(v.published_at ?? v.created_at),
         })),
@@ -240,82 +277,84 @@ export default function Home({
                         </div>
 
                         <div className="relative">
-                            <DecorativeCard label="Apartment" className="left-4 top-0" />
-                            <DecorativeCard label="Property" className="right-2 bottom-16" badgeClassName="bg-[#1d4ed8]" />
-
                             <div className="relative mx-auto max-w-xl rounded-[36px] border border-white/80 bg-white/92 p-5 shadow-[0_24px_90px_rgba(59,130,246,0.14)] backdrop-blur sm:p-6 lg:translate-y-6">
-                                <div className="rounded-[28px] bg-[linear-gradient(135deg,#eff6ff_0%,#ffffff_48%,#dbeafe_100%)] p-5 sm:p-6">
-                                    <div className="flex items-start justify-between gap-4">
+                                <div className="overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#eff6ff_0%,#ffffff_55%,#dbeafe_100%)] p-3 sm:p-4">
+                                    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[22px] border border-[#1d4ed8]/10 bg-[#eff6ff]">
+                                        {!ketuaPhotoMissing ? (
+                                            <img
+                                                src="/images/ketua.jpg"
+                                                alt="Ketua Tarung Derajat"
+                                                className="h-full w-full object-cover object-top"
+                                                onError={() => setKetuaPhotoMissing(true)}
+                                            />
+                                        ) : (
+                                            <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
+                                                <div className="flex h-20 w-20 items-center justify-center rounded-full border border-[#1d4ed8]/15 bg-white text-2xl font-bold text-[#1d4ed8] shadow-sm">
+                                                    TD
+                                                </div>
+                                                <div className="mt-4 text-base font-bold text-[#111827]">
+                                                    Foto Ketua Tarung Derajat
+                                                </div>
+                                                <p className="mt-1 text-xs leading-5 text-[#111827]/60">
+                                                    Tambahkan file foto ke{' '}
+                                                    <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-[#1d4ed8]">
+                                                        public/images/ketua.jpg
+                                                    </code>
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="mt-3 flex items-center justify-between px-2 py-1">
                                         <div>
-                                            <div className="text-xs font-semibold uppercase tracking-[0.3em] text-[#111827]/45">
-                                                {content.searchTitle}
+                                            <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#1d4ed8]/80">
+                                                Ketua Tarung Derajat
                                             </div>
-                                            <div className="mt-3 text-2xl font-bold text-[#111827] sm:text-3xl">
-                                                {content.searchHeroTitle}
-                                            </div>
-                                            <p className="mt-3 max-w-md text-sm leading-6 text-[#111827]/60 sm:text-base">
-                                                {content.searchHeroText}
-                                            </p>
-                                        </div>
-                                        <div className="hidden rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#111827]/60 shadow-sm sm:block">
-                                            2026
-                                        </div>
-                                    </div>
-
-                                    <div className="mt-6 grid gap-4 sm:grid-cols-[1.3fr_0.7fr]">
-                                        <div className="rounded-[26px] border border-white/70 bg-white/90 p-4 shadow-sm">
-                                            <div className="flex items-center justify-between text-sm text-[#111827]/55">
-                                                <span>{fieldValues.location.label}</span>
-                                                <span className="text-[#1d4ed8]">{searchFields[0].icon}</span>
-                                            </div>
-                                            <div className="mt-2 text-lg font-semibold text-[#111827]">
-                                                {fieldValues.location.value}
+                                            <div className="mt-0.5 text-sm font-bold text-[#111827]">
+                                                Pengurus Besar Tarung Derajat
                                             </div>
                                         </div>
-
-                                        <div className="rounded-[26px] border border-white/70 bg-white/90 p-4 shadow-sm">
-                                            <div className="flex items-center justify-between text-sm text-[#111827]/55">
-                                                <span>{fieldValues.category.label}</span>
-                                                <span className="text-[#1d4ed8]">{searchFields[1].icon}</span>
-                                            </div>
-                                            <div className="mt-2 text-lg font-semibold text-[#111827]">
-                                                {fieldValues.category.value}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_170px]">
-                                        <div className="rounded-[26px] border border-white/70 bg-white/90 p-4 shadow-sm">
-                                            <div className="flex items-center justify-between text-sm text-[#111827]/55">
-                                                <span>{fieldValues.type.label}</span>
-                                                <span className="text-[#1d4ed8]">{searchFields[2].icon}</span>
-                                            </div>
-                                            <div className="mt-2 text-sm font-semibold text-[#111827] sm:text-base">
-                                                {fieldValues.type.value}
-                                            </div>
-                                        </div>
-
-                                        <div className="rounded-[26px] border border-white/70 bg-white/90 p-4 shadow-sm">
-                                            <div className="flex items-center justify-between text-sm text-[#111827]/55">
-                                                <span>{fieldValues.access.label}</span>
-                                                <span className="text-[#1d4ed8]">{searchFields[3].icon}</span>
-                                            </div>
-                                            <div className="mt-2 text-sm font-semibold text-[#111827] sm:text-base">
-                                                {fieldValues.access.value}
-                                            </div>
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            className="inline-flex items-center justify-center rounded-[26px] bg-[#1d4ed8] px-6 py-4 text-base font-semibold text-white shadow-[0_18px_40px_rgba(29,78,216,0.28)] transition hover:bg-[#1e40af]"
-                                        >
-                                            {content.searchButton}
-                                        </button>
+                                        <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#111827]/65 shadow-sm">
+                                            PBTI
+                                        </span>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <section id="program-kerja" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+                <div className="flex items-end justify-between gap-6">
+                    <div>
+                        <div className="text-xs font-semibold uppercase tracking-[0.34em] text-[#1d4ed8]/70">
+                            PBTI
+                        </div>
+                        <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#111827] sm:text-4xl">
+                            Program Kerja PBTI
+                        </h2>
+                    </div>
+                </div>
+
+                <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {programKerjaItems.map((item, idx) => (
+                        <div
+                            key={idx}
+                            className="flex items-start gap-4 rounded-2xl border border-[#1d4ed8]/10 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.05)]"
+                        >
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eff6ff] text-[#1d4ed8]">
+                                <TrophyIcon />
+                            </div>
+                            <div className="min-w-0">
+                                <h3 className="text-sm font-bold leading-snug text-[#111827]">
+                                    {item.title}
+                                </h3>
+                                <p className="mt-1.5 text-xs leading-5 text-[#111827]/68">
+                                    {item.description}
+                                </p>
+                            </div>
+                        </div>
+                    ))}
                 </div>
             </section>
 
@@ -377,7 +416,23 @@ export default function Home({
                             </p>
 
                             <div className="mt-5">
-                                {feature.url ? (
+                                {feature.type === 'video' ? (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            openPreview({
+                                                title: feature.title,
+                                                contentText: feature.text || 'Materi teknik terbaru tersedia untuk ditonton publik.',
+                                                meta: `Video • ${feature.uploaderName ?? 'Pelatih'}`,
+                                                ctaUrl: feature.youtubeUrl,
+                                                ctaLabel: 'Tonton Video',
+                                            })
+                                        }
+                                        className="inline-flex rounded-full border border-[#111827]/10 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#111827]/75 transition hover:border-[#1d4ed8]/25 hover:text-[#1d4ed8]"
+                                    >
+                                        Baca Selengkapnya
+                                    </button>
+                                ) : feature.url ? (
                                     <Link
                                         href={feature.url}
                                         className="inline-flex rounded-full border border-[#111827]/10 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#111827]/75 transition hover:border-[#1d4ed8]/25 hover:text-[#1d4ed8]"

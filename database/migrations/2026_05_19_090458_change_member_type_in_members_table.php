@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -11,9 +12,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('members', function (Blueprint $table) {
-            \Illuminate\Support\Facades\DB::statement("ALTER TABLE members MODIFY member_type VARCHAR(255) NOT NULL");
-        });
+        if (DB::getDriverName() === 'sqlite') {
+            Schema::table('members', function (Blueprint $table) {
+                $table->string('member_type', 255)->default('athlete')->change();
+            });
+            return;
+        }
+
+        DB::statement("ALTER TABLE members MODIFY member_type VARCHAR(255) NOT NULL");
     }
 
     /**
@@ -21,8 +27,13 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('members', function (Blueprint $table) {
-            \Illuminate\Support\Facades\DB::statement("ALTER TABLE members MODIFY member_type ENUM('board', 'athlete') NOT NULL");
-        });
+        if (DB::getDriverName() === 'sqlite') {
+            Schema::table('members', function (Blueprint $table) {
+                $table->string('member_type', 255)->default('athlete')->change();
+            });
+            return;
+        }
+
+        DB::statement("ALTER TABLE members MODIFY member_type ENUM('board', 'athlete') NOT NULL");
     }
 };

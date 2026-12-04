@@ -3,7 +3,8 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 
 export default function GalleriesEdit({ gallery }) {
-    const { data, setData, patch, errors, processing } = useForm({
+    const { data, setData, post, errors, processing } = useForm({
+        _method: 'patch',
         title: gallery.title,
         description: gallery.description || '',
         image: null,
@@ -26,17 +27,8 @@ export default function GalleriesEdit({ gallery }) {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-
-        const formData = new FormData();
-        formData.append('title', data.title);
-        formData.append('description', data.description);
-        if (data.image) {
-            formData.append('image', data.image);
-        }
-        formData.append('is_active', data.is_active ? 1 : 0);
-
-        patch(route('admin.galleries.update', gallery.id), {
-            data: formData,
+        post(route('admin.galleries.update', gallery.id), {
+            forceFormData: true,
         });
     };
 

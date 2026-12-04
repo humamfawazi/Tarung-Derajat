@@ -26,17 +26,8 @@ export default function GalleriesCreate() {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-
-        const formData = new FormData();
-        formData.append('title', data.title);
-        formData.append('description', data.description);
-        if (data.image) {
-            formData.append('image', data.image);
-        }
-        formData.append('is_active', data.is_active ? 1 : 0);
-
         post(route('admin.galleries.store'), {
-            data: formData,
+            forceFormData: true,
         });
     };
 
